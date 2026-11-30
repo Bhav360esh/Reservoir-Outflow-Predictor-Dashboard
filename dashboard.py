@@ -1,61 +1,30 @@
-import streamlit as st
-import pandas as pd
 import joblib
-import matplotlib.pyplot as plt
-
-# Load model and data
-model = joblib.load('random_forest_model.pkl')
-data = pd.read_csv("data/Dataset.csv")
+import pandas as pd
+import streamlit as st
 
 st.set_page_config(page_title="Reservoir Outflow Predictor", layout="centered")
-
-st.markdown(
-    """
-    <style>
-    h1, h3, p {
-        color: black !important;
-    }
-    button {
-    background-color: grey !important;
-    }
-    button:hover {
-    background-color: #ADD8E6 !important;
-    }
-    .stApp {
-        background-image: url("https://upload.wikimedia.org/wikipedia/commons/1/1b/Bhakra_Dam_Aug_15_2008.JPG");
-        background-size: cover;
-        background-repeat: no-repeat;
-        background-attachment: fixed;
-    }
-    .stMainBlockContainer{
-    padding: 60px 40px 20px 40px;
-    background-color: rgba(255, 255, 255, 0.5);
-    }
-    </style>
-    """,
-    unsafe_allow_html=True
-)
+model = joblib.load('random_forest_model.pkl')
+data = pd.read_csv('Dataset.csv')
 
 st.title("💧 Reservoir Outflow Predictor")
+st.caption("Monthly estimate for Bhakra reservoir from 1989-2009 data. "
+           "Research demo only: typical error is large (RMSE about 793 MCM), "
+           "so do not use it for dam operation.")
 
-
-
-
-# Take inputs for all 5 features used in training
-inflow = st.number_input("Inflow (m³/s)", min_value=0.0)
-evaporation = st.number_input("Evaporation (mm)")
-reservoir_level = st.number_input("Reservoir Level (m)", min_value=0.0)
-reservoir_stroage = st.number_input("Reservoir Storage (m)", min_value=0.0)
-
-
-input_features = [[inflow, evaporation, reservoir_level, reservoir_stroage]]
+col1, col2 = st.columns(2)
+inputs = {}
+for col, name, label in [(col1, 'INFLOW', 'Inflow (MCM)'),
+                         (col1, 'EVAPORATION', 'Evaporation (MCM)'),
+                         (col2, 'RESERVOIR LEVEL', 'Reservoir level (m)'),
+                         (col2, 'RESERVOIR STORAGE', 'Reservoir storage (BCM)')]:
+    low, high = float(data[name].min()), float(data[name].max())
+    inputs[name] = col.number_input(label, min_value=low, max_value=high,
+                                    value=float(data[name].median()),
+                                    help=f"Range in the training data: {low} to {high}")
 
 if st.button("Predict Outflow"):
-    pred_outflow = model.predict(input_features)
-    st.success(f"Predicted Outflow: **{pred_outflow[0]:.2f} m³/s**")
+    outflow = model.predict(pd.DataFrame([inputs]))[0]
+    st.success(f"Predicted monthly outflow: **{outflow:,.0f} MCM**")
 
-# Show sample data and scatter plot
-st.subheader("📊 Dataset")
+st.subheader("Sample data")
 st.dataframe(data.head())
-
-
